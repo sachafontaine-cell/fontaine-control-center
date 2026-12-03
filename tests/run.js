@@ -548,6 +548,38 @@ test('family link: loads the family data and sends taps to Google', async (b) =>
   ok(posts.some((x) => x.a === 'task' && x.k === 'testkey'), 'chore sent to Google with the key');
 });
 
+test('vote: add a dish from Chef Luc\'s list or typed, counted as a vote', async (b) => {
+  const posts = [];
+  const LIBRARY = { version: 3, recipes: [
+    { number: 2, title: 'Thai Green Curry', category: 'Main', active: '20 min Active', tools: ['wok, medium bowl, 1 board, Meater'], mise: ['Coconut milk 400 g'], image: 'thumbs/002.jpg' },
+    { number: 9, title: 'Green Papaya Salad', category: 'Main', active: '15 min Active', tools: ['bowl'], mise: ['Papaya 1'], image: '' },
+    { number: 40, title: 'Toum', category: 'Basics', tools: [], mise: [] },
+  ] };
+  const api = (route) => (/[?&]a=recipes/.test(route.request().url()) ? route.fulfill({ json: LIBRARY }) : fakeGoogle(STATE, posts)(route));
+  const p = await open(b, { url: '?wall#votes', storage: REAL, api });
+  await p.waitForSelector('.grp');
+  await p.click('[data-voter="Pa"]');
+  await p.locator('.grp').first().locator('[data-voteadd]').click();
+  await p.waitForFunction(() => /sur 2/.test(document.querySelector('#lcount')?.textContent || ''));
+  ok((await text(p, '.cl')).includes('Recettes'), 'Chef Luc style list opens');
+  ok((await text(p, '#llist')).includes('002 Thai Green Curry'), 'numbered like Chef Luc');
+  ok((await text(p, '#llist')).includes('Plat · 20 min actif · 3 à laver'), 'same meta line as Chef Luc');
+  ok(!(await text(p, '#llist')).includes('Toum'), 'sauces and bases are not offered');
+  await p.fill('#lq', 'coconut');
+  ok((await p.locator('[data-libadd]').count()) === 1, 'searches ingredients');
+  await p.fill('#lq', '');
+  await p.locator('[data-libadd="Green Papaya Salad"]').click();
+  await p.waitForTimeout(300);
+  ok((await text(p, '.grp')).includes('Green Papaya Salad'), 'tile added');
+  ok(posts.some((x) => x.a === 'addOption' && x.dish === 'Green Papaya Salad'), 'sent to Google');
+  ok(posts.some((x) => x.a === 'vote' && x.dish === 'Green Papaya Salad' && x.who === 'Pa'), 'adding counts as a vote');
+  await p.locator('.grp').nth(1).locator('[data-voteadd]').click();
+  await p.fill('#lq', 'Tacos de pescado');
+  await p.click('[data-libtype]');
+  await p.waitForTimeout(300);
+  ok((await text(p, '.grp')).length && (await text(p, '#app')).includes('Tacos de pescado'), 'typed dish added');
+});
+
 test('family link: a wrong key says so', async (b) => {
   const p = await open(b, { url: '', storage: REAL, api: (r) => r.fulfill({ json: { error: 'key' } }) });
   await p.waitForTimeout(300);

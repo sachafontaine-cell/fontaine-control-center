@@ -532,3 +532,37 @@ html.ph #toast { bottom: calc(env(safe-area-inset-bottom) + 84px); }
 html.ph .macts { justify-self: start; flex-wrap: wrap; }
 .hint.how{line-height:1.45;padding:6px 4px 14px;max-width:70ch}
 .tag.sai { background: rgba(127, 203, 138, .16); color: #7FCB8A; }
+
+/* Vote: add a dish — same look as Chef Luc's recipe list (its dark colours and font) */
+@font-face { font-family: 'DM Serif Display'; src: url(/Chef-Luc/dm-serif-display.ttf) format('truetype'); font-display: swap; }
+.tile.addt { border-style: dashed; justify-content: center; }
+.tile.addt .tn { color: var(--gold); }
+.cl { --c-bg: #0e1729; --c-surface: #16223a; --c-tile: #1c2a45; --c-border: #2f4064; --c-text: #f2ede2; --c-muted: #b8b2a5; --c-gold-text: #f0ce7a; --c-chip-on: #e7c46a; --c-on-chip-on: #14213d;
+  background: var(--c-bg); color: var(--c-text); align-items: stretch; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.cl .clbox { width: 760px; max-width: 100%; margin: 0 auto; height: 100%; overflow-y: auto; padding: 22px 16px 32px; display: flex; flex-direction: column; gap: 14px; -webkit-font-smoothing: antialiased; }
+.cl .clrow { flex-shrink: 0; display: flex; align-items: center; gap: 12px; }
+.cl .clhead { font-family: 'DM Serif Display', Georgia, serif; font-size: 34px; font-weight: 400; line-height: 1.12; margin: 0; flex: 1; }
+.cl .clmuted { color: var(--c-muted); font-size: 15px; }
+.cl .clghost { background: none; border: 0; color: var(--c-muted); font-size: 16px; min-height: 44px; padding: 0 4px; }
+.cl .clsearch { position: relative; display: block; flex: 1; }
+.cl .clsearch svg { position: absolute; top: 15px; left: 14px; color: var(--c-muted); pointer-events: none; }
+.cl .clfield { width: 100%; height: 52px; padding: 0 14px 0 46px; font-size: 17px; background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 14px; outline: none; }
+.cl .clfield:focus { border-color: var(--c-text); }
+.cl .clfield::placeholder { color: var(--c-muted); }
+.cl .cliconbtn { width: 52px; height: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 14px; font-size: 30px; line-height: 1; }
+.cl .clstrip { flex-shrink: 0; display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+.cl .clstrip::-webkit-scrollbar { display: none; }
+.cl .clchip { flex-shrink: 0; white-space: nowrap; min-height: 44px; padding: 8px 16px; font-size: 15px; font-weight: 500; background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 22px; }
+.cl .clchip.on { background: var(--c-chip-on); color: var(--c-on-chip-on); border-color: var(--c-chip-on); }
+.cl .clcard { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 16px; overflow: hidden; flex-shrink: 0; }
+.cl .clrrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 92px; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--c-border); color: var(--c-text); text-align: left; }
+.cl .clrrow:last-child { border-bottom: 0; }
+.cl .clrrow:disabled { opacity: .45; }
+.cl .clpic { width: 96px; height: 72px; flex-shrink: 0; overflow: hidden; background: var(--c-tile); border: 1px solid var(--c-border); border-radius: 12px; }
+.cl .clpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cl .clgrow { flex: 1; min-width: 0; }
+.cl .clrtitle { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; }
+.cl .clrnum { color: var(--c-gold-text); font-size: 15px; font-weight: 700; }
+.cl .clrmeta { display: block; margin-top: 3px; color: var(--c-muted); font-size: 15px; }
+.cl .clempty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 12px; color: var(--c-muted); text-align: center; }
+.cl .clprimary { background: var(--c-chip-on); color: var(--c-on-chip-on); border: 0; border-radius: 14px; min-height: 48px; padding: 0 18px; font-size: 16px; font-weight: 600; }

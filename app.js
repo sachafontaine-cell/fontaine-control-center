@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -146,6 +146,10 @@ const APPLY = {
     const i = list.indexOf(a.who);
     if (a.on && i < 0) list.push(a.who);
     if (!a.on && i >= 0) list.splice(i, 1);
+  },
+  addOption(a) {
+    const g = S.vote && S.vote.week === a.week && S.vote.groups.find((x) => x.group === a.group);
+    if (g && !S.vote.groups.some((x) => x.dishes.some((d) => d.dish === a.dish))) g.dishes.push({ dish: a.dish, salade: false, added: true });
   },
   dish(a) { const m = S.menu.find((x) => x.date === a.date); if (m) { m.dish = a.dish; m.salade = false; } },
   cook(a) { const m = S.menu.find((x) => x.date === a.date); if (m) m.cook = a.cook; },
@@ -650,7 +654,7 @@ function votesPage() {
       const on = voter && vs.includes(voter);
       const r = rmap.get(x.dish), meta = r ? [r.cui, r.prot].filter(Boolean).join(' · ') : '';
       return `<button class="tile tap" data-vote="${esc(g.group)}|${esc(x.dish)}" style="${on ? `border-color:${P[voter].c};background:var(--panel2)` : ''}"><span class="tn">${esc(x.dish)}</span>${meta ? `<span class="tm">${esc(meta)}</span>` : ''}${r && r.sai ? '<span class="tag sai" style="align-self:flex-start">de saison</span>' : ''}${x.salade ? '<span class="tag" style="align-self:flex-start">+ salade</span>' : ''}<span class="tv">${vs.map((p) => av(p, 22)).join('')}</span></button>`;
-    }).join('');
+    }).join('') + `<button class="tile tap addt" data-voteadd="${esc(g.group)}"><span class="tn">+ Ajouter un plat</span><span class="tm">une recette de Chef Luc ou un plat à taper</span></button>`;
     return `<div class="grp"><div class="gh"><span class="dot" style="background:${P[gid].c};width:12px;height:12px"></span>${esc(title)}<span class="gs">${NIGHTS[g.group]} — ${g.max === 1 ? '1 vote' : '3 votes max'}</span><span class="gc">${voter ? (PHONE() && ME ? `Vos votes : ${mine}/${g.max}` : `${P[voter].n} : ${mine}/${g.max} vote${g.max > 1 ? 's' : ''}`) : ''}</span></div><div class="tiles">${tiles}</div></div>`;
   }).join('');
   return `<div class="page">${topBar('Repas', '', tabs(2))}
@@ -795,6 +799,15 @@ function voicePage() {
 // ---------------------------------------------------------------- modals: event details, dish picker
 let modalTimer;
 const MODALS = {
+  lib() { // add a dish to next week's vote: looks like Chef Luc's recipe list
+    const all = libAll(), list = libFiltered(), prots = libProts();
+    const title = modal.group === 'Enfant' ? (S.vote && S.vote.kid) || 'Enfant' : modal.group;
+    return `<div class="picker cl"><section class="clbox"><div class="clrow"><h1 class="clhead">Recettes</h1><span class="clmuted num" id="lcount">${list.length} sur ${all.length}</span><button class="clghost tap" data-close>Fermer</button></div>
+      <div class="clmuted">Ajouter au vote · ${esc(title)}</div>
+      <div class="clrow"><label class="clsearch">${I.search}<input id="lq" type="search" class="clfield" placeholder="Titre ou ingrédient" autocomplete="off" enterkeyhint="done" value="${esc(lib.q)}"></label><button class="cliconbtn tap" data-libtype aria-label="Ajouter le plat tapé">+</button></div>
+      ${prots.length ? `<div class="clstrip"><button class="clchip tap${lib.prot ? '' : ' on'}" data-libprot="">Tout</button>${prots.map((x) => `<button class="clchip tap${lib.prot === x ? ' on' : ''}" data-libprot="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <div class="clcard" id="llist">${libRows(list)}</div></section></div>`;
+  },
   ev() {
     const e = modal.e, p = P[e.who] || P.Fam, now = Date.now();
     const when = e.s ? `${DOWL[new Date(e.s).getDay()]} ${new Date(e.s).getDate()} ${MONL[new Date(e.s).getMonth()]} · ${hm(e.s)} → ${hm(e.e)}` : `${DOWL[parse(e.sd).getDay()]} ${parse(e.sd).getDate()} ${MONL[parse(e.sd).getMonth()]}${parse(e.ed) - parse(e.sd) > 86400000 ? ` → ${dayShort(addDays(parse(e.ed), -1))}` : ''} · toute la journée`;
@@ -963,6 +976,79 @@ document.addEventListener('input', (e) => {
   const l = $('.picker .list'); if (l) l.innerHTML = pickList();
   const c = $('#pcount'), n = pickFiltered().length; if (c) c.textContent = `${n} plat${n > 1 ? 's' : ''}`;
 });
+// ---------------------------------------------------------------- Chef Luc library (vote: add a dish)
+// The family script also serves Chef Luc's recipes (?a=recipes). Kept small on the device.
+const CL_GROUP = { main: 'Plat', soup: 'Soupe' };
+let lib = { q: '', prot: '' }, LIB = store.get('lib', null), libLoading = false;
+const clGroup = (c) => (/^main/i.test(c) ? 'main' : /^soup/i.test(c) ? 'soup' : 'other');
+function clWash(tools) { // same count as Chef Luc: pieces to wash, not the thermometer or foil
+  const skip = /^(meater|thermometer|instant thermometer|scale|foil|parchment|paper towels?|towels?|twine|microwave|oven|oven broiler|gas bbq|mobile pizza oven|wood chip pouch|plastic wrap|cheesecloth)\b|\b(zip|freezer|vacuum) bags?\b|^bag$/i;
+  let n = 0;
+  (tools || []).forEach((t) => t.split(/,(?![^(]*\))/).forEach((a) => a.split(/\s\+\s/).forEach((b) => {
+    const e = b.replace(/\s*\([^)]*\)/g, '').trim().split(/\s+or\s+/i)[0].trim();
+    if (!e || skip.test(e)) return;
+    const m = e.match(/^(\d+)\s(?!cm|ml|["″])(?:×\s)?/); n += m ? Math.min(+m[1], 9) : 1;
+  })));
+  return n;
+}
+async function loadLib() {
+  if (DEMO || libLoading || (LIB && Date.now() - LIB.at < 6 * 3600e3)) return;
+  libLoading = true;
+  try {
+    const j = await (await fetch(`${API}?k=${encodeURIComponent(KEY)}&a=recipes`, { cache: 'no-store' })).json();
+    if (j && Array.isArray(j.recipes)) {
+      const list = j.recipes.filter((r) => r && r.title && clGroup(r.category) !== 'other').map((r) => {
+        const g = (r.ingredient_groups || []).find((x) => !/^tools$/i.test(x.label)), mise = (r.mise && r.mise.length ? r.mise : g ? g.items : []) || [];
+        const am = String(r.active || '').match(/^(\d+) min/);
+        return [r.number, String(r.title), clGroup(r.category), am ? +am[1] : null, clWash(r.tools), r.image || '', foldName([r.title, r.number, ...mise].join(' '))];
+      });
+      LIB = { at: Date.now(), list }; store.set('lib', LIB);
+      if (modal && modal.kind === 'lib') libRefresh();
+    }
+  } catch { /* offline: the wall's own recipe list is used */ }
+  libLoading = false;
+}
+function libAll() {
+  if (LIB && LIB.list.length) return LIB.list.map(([n, t, g, am, w, img, q]) => ({ n, t, g, am, w, img, q }));
+  return RCP().map((r) => ({ t: r.t, g: 'main', q: foldName(`${r.t} ${r.prot || ''} ${r.cui || ''}`) }));
+}
+const libFacet = () => new Map(RCP().map((r) => [foldName(r.t), r]));
+function libProts() {
+  const f = libFacet(), have = new Set(libAll().map((r) => (f.get(foldName(r.t)) || {}).prot).filter(Boolean));
+  return [...PROTS.filter((p) => have.has(p)), ...[...have].filter((p) => !PROTS.includes(p))];
+}
+function libFiltered() {
+  const words = foldName(lib.q).split(' ').filter(Boolean), f = libFacet();
+  return libAll().filter((r) => words.every((w) => r.q.includes(w)) && (!lib.prot || (f.get(foldName(r.t)) || {}).prot === lib.prot))
+    .sort((a, b) => (a.n || 1e9) - (b.n || 1e9) || a.t.localeCompare(b.t));
+}
+const inVote = (t) => !!(S.vote && S.vote.groups.some((g) => g.dishes.some((d) => foldName(d.dish) === foldName(t))));
+function libRows(list) {
+  if (!list.length) return `<div class="clempty">Aucune recette.${lib.q.trim() ? `<button class="clprimary tap" data-libtype>Ajouter « ${esc(lib.q.trim())} »</button>` : ''}</div>`;
+  return list.map((r) => {
+    const there = inVote(r.t);
+    const meta = [there ? 'Déjà au vote' : '', CL_GROUP[r.g], r.am == null ? '' : `${r.am} min actif`, r.w ? `${r.w} à laver` : ''].filter(Boolean).join(' · ');
+    return `<button class="clrrow tap"${there ? ' disabled' : ''} data-libadd="${esc(r.t)}"><span class="clpic">${r.img ? `<img src="/Chef-Luc/${esc(r.img)}" alt="" loading="lazy" width="96" height="72" onerror="this.remove()">` : ''}</span><span class="clgrow"><span class="clrtitle">${r.n ? `<span class="clrnum num">${String(r.n).padStart(3, '0')}</span> ` : ''}${esc(r.t)}</span><span class="clrmeta">${meta}</span></span></button>`;
+  }).join('');
+}
+function libRefresh() {
+  const l = $('#llist'), c = $('#lcount'), list = libFiltered();
+  if (l) l.innerHTML = libRows(list);
+  if (c) c.textContent = `${list.length} sur ${libAll().length}`;
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'lq') { lib.q = e.target.value; libRefresh(); } });
+function addToVote(dish) {
+  dish = String(dish || '').trim().slice(0, 80);
+  if (!dish || !S.vote) return;
+  const group = modal.group, week = S.vote.week;
+  modal = null;
+  if (inVote(dish)) { flash = `« ${dish} » est déjà au vote`; render(); return; }
+  act({ a: 'addOption', week, group, dish });
+  const g = S.vote.groups.find((x) => x.group === group), mine = g ? g.dishes.filter((x) => (S.vote.votes[x.dish] || []).includes(voter)).length : 0;
+  if (voter && g && mine < g.max) act({ a: 'vote', week, dish, who: voter, on: true }); // adding counts as a vote
+  flash = `Ajouté au vote : ${dish}`; render();
+}
+
 function openModal(m, ttl) { modal = m; clearTimeout(modalTimer); if (ttl) modalTimer = setTimeout(() => { modal = null; renderModal(); }, ttl); renderModal(); }
 
 // ---------------------------------------------------------------- phone (parents)
@@ -1032,7 +1118,7 @@ function phoneHome() {
 
 // ---------------------------------------------------------------- taps (one listener for everything)
 document.addEventListener('click', (ev) => {
-  const t = ev.target.closest('[data-pickq],[data-cook],[data-setcook],[data-cz],[data-czdish],[data-czwho],[data-czstore],[data-czon],[data-czdel],[data-czadd],[data-czsend],[data-pnone],[data-install],[data-noinstall],[data-cwho],[data-cclear],[data-cozi],[data-pf],[data-pclear],[data-psort],[data-prand],[data-day],[data-task],[data-seen],[data-ev],[data-close],[data-dish],[data-pick],[data-voter],[data-vote],[data-update],[data-me],[data-switch],[data-to],[data-send],[data-retry]');
+  const t = ev.target.closest('[data-pickq],[data-cook],[data-setcook],[data-cz],[data-czdish],[data-czwho],[data-czstore],[data-czon],[data-czdel],[data-czadd],[data-czsend],[data-pnone],[data-install],[data-noinstall],[data-cwho],[data-cclear],[data-cozi],[data-pf],[data-pclear],[data-psort],[data-prand],[data-day],[data-task],[data-seen],[data-ev],[data-close],[data-dish],[data-pick],[data-voter],[data-vote],[data-voteadd],[data-libprot],[data-libadd],[data-libtype],[data-update],[data-me],[data-switch],[data-to],[data-send],[data-retry]');
   if (!t) return;
   const ds = t.dataset;
   if (ds.cook) { openModal({ kind: 'cook', date: ds.cook }); return; }
@@ -1067,6 +1153,10 @@ document.addEventListener('click', (ev) => {
   else if ('prand' in ds) { const l = pickFiltered(); if (l.length) { pick.hi = l[Math.floor(Math.random() * l.length)].t; renderModal(); const el = $('.picker .hi'); if (el) el.scrollIntoView({ block: 'center' }); } }
   else if (ds.pick) { act({ a: 'dish', date: modal.date, cook: modal.cook, dish: ds.pick }); modal = null; render(); }
   else if ('pickq' in ds) { const q = typed(); if (q) { act({ a: 'dish', date: modal.date, cook: modal.cook, dish: q }); modal = null; render(); } }
+  else if (ds.voteadd !== undefined) { lib = { q: '', prot: '' }; openModal({ kind: 'lib', group: ds.voteadd }); loadLib(); }
+  else if (ds.libprot !== undefined) { lib.prot = ds.libprot; renderModal(); }
+  else if (ds.libadd) addToVote(ds.libadd);
+  else if ('libtype' in ds) { const q = ($('#lq') || {}).value || lib.q; if (q.trim()) addToVote(q); else { const i = $('#lq'); if (i) { i.focus(); i.placeholder = "Tapez le nom du plat, puis +"; } } }
   else if (ds.voter) { voter = ds.voter; flash = ''; clearTimeout(voterTimer); voterTimer = setTimeout(() => { voter = null; render(); }, 120000); render(); }
   else if (ds.vote) {
     if (!voter) { flash = "Touchez d'abord votre nom"; render(); return; }
