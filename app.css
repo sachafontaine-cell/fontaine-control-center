@@ -530,3 +530,4 @@ html.ph #toast { bottom: calc(env(safe-area-inset-bottom) + 84px); }
 .mcart.sent { color: var(--muted); }
 .czwarn { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--amber-bg); color: var(--amber); font-size: 15px; }
 html.ph .macts { justify-self: start; flex-wrap: wrap; }
+.hint.how{line-height:1.45;padding:6px 4px 14px;max-width:70ch}

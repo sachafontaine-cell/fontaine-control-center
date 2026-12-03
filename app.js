@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -628,7 +628,7 @@ function repasPage() {
       <button class="dish tap" data-dish="${m.date}|${esc(m.cook)}"><span>${m.dish ? esc(m.dish) : '<span style="color:var(--dim)">À choisir</span>'}</span>${m.salade ? '<span class="tag">+ salade</span>' : ''}</button>
       <span class="macts">${isRecipe(m.dish) && m.date >= todayKey ? `<a class="btn tap mcart" href="${chefLuc(m.dish)}">${I.food}Cuisiner</a>` : ''}${S.cozi && isRecipe(m.dish) && m.date >= todayKey ? `<button class="btn tap mcart${sentFor(m.date, m.dish) ? ' sent' : ''}" data-czdish="${m.date}|${esc(m.dish)}">${I.cart}Ingrédients${sentFor(m.date, m.dish) ? ' ✓' : ''}</button>` : `<span class="hint">${m.date === todayKey && !m.dish ? 'Ce soir' : ''}</span>`}</span></div>`;
   }).join('');
-  return `<div class="page">${topBar('Repas', '', tabs(1))}<div class="scroll" style="gap:8px">${rows}<div class="hint">Le cuisinier touche son plat pour le changer.</div></div></div>`;
+  return `<div class="page">${topBar('Repas', '', tabs(1))}<div class="scroll" style="gap:8px">${rows}<div class="hint">Plats choisis par les votes de la semaine d'avant · le cuisinier touche son plat pour le changer.</div></div></div>`;
 }
 let voter = null, voterTimer, flash = '';
 function votesPage() {
@@ -655,7 +655,7 @@ function votesPage() {
   }).join('');
   return `<div class="page">${topBar('Repas', '', tabs(2))}
     <div class="whos">${PHONE() && ME ? `<span class="hint" style="font-size:15px">Vous votez : ${P[ME].n}</span>` : `<span class="hint" style="font-size:17px">Qui vote ?</span>${who}`}<span class="hint ${flash ? 'flash' : ''}" style="margin-left:auto">${flash || `Semaine du ${mon.getDate()} ${MON[mon.getMonth()]} · ferme ${DOW[closes.getDay()]} ${hm(closes.getTime())}`}</span></div>
-    <div class="scroll">${groups}</div></div>`;
+    <div class="scroll">${groups}<div class="hint how">Comment ces plats sont choisis : au hasard parmi les recettes « Plat principal » (6 pour Papa, 6 pour Maman) et « Facile enfants » (3 pour le samedi), sans ce qu'on a mangé ces 10 derniers jours. Jeudi à 19 h, les plus votés vont au menu — en cas d'égalité, tirage au sort.</div></div></div>`;
 }
 
 // ---------------------------------------------------------------- tâches
