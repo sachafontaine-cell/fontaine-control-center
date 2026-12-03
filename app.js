@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -649,13 +649,13 @@ function votesPage() {
       const vs = v.votes[x.dish] || [];
       const on = voter && vs.includes(voter);
       const r = rmap.get(x.dish), meta = r ? [r.cui, r.prot].filter(Boolean).join(' · ') : '';
-      return `<button class="tile tap" data-vote="${esc(g.group)}|${esc(x.dish)}" style="${on ? `border-color:${P[voter].c};background:var(--panel2)` : ''}"><span class="tn">${esc(x.dish)}</span>${meta ? `<span class="tm">${esc(meta)}</span>` : ''}${x.salade ? '<span class="tag" style="align-self:flex-start">+ salade</span>' : ''}<span class="tv">${vs.map((p) => av(p, 22)).join('')}</span></button>`;
+      return `<button class="tile tap" data-vote="${esc(g.group)}|${esc(x.dish)}" style="${on ? `border-color:${P[voter].c};background:var(--panel2)` : ''}"><span class="tn">${esc(x.dish)}</span>${meta ? `<span class="tm">${esc(meta)}</span>` : ''}${r && r.sai ? '<span class="tag sai" style="align-self:flex-start">de saison</span>' : ''}${x.salade ? '<span class="tag" style="align-self:flex-start">+ salade</span>' : ''}<span class="tv">${vs.map((p) => av(p, 22)).join('')}</span></button>`;
     }).join('');
     return `<div class="grp"><div class="gh"><span class="dot" style="background:${P[gid].c};width:12px;height:12px"></span>${esc(title)}<span class="gs">${NIGHTS[g.group]} — ${g.max === 1 ? '1 vote' : '3 votes max'}</span><span class="gc">${voter ? (PHONE() && ME ? `Vos votes : ${mine}/${g.max}` : `${P[voter].n} : ${mine}/${g.max} vote${g.max > 1 ? 's' : ''}`) : ''}</span></div><div class="tiles">${tiles}</div></div>`;
   }).join('');
   return `<div class="page">${topBar('Repas', '', tabs(2))}
     <div class="whos">${PHONE() && ME ? `<span class="hint" style="font-size:15px">Vous votez : ${P[ME].n}</span>` : `<span class="hint" style="font-size:17px">Qui vote ?</span>${who}`}<span class="hint ${flash ? 'flash' : ''}" style="margin-left:auto">${flash || `Semaine du ${mon.getDate()} ${MON[mon.getMonth()]} · ferme ${DOW[closes.getDay()]} ${hm(closes.getTime())}`}</span></div>
-    <div class="scroll">${groups}<div class="hint how">Comment ces plats sont choisis : au hasard parmi les recettes « Plat principal » (6 pour Papa, 6 pour Maman) et « Facile enfants » (3 pour le samedi), sans ce qu'on a mangé ces 10 derniers jours. Jeudi à 19 h, les plus votés vont au menu — en cas d'égalité, tirage au sort.</div></div></div>`;
+    <div class="scroll">${groups}<div class="hint how">Comment ces plats sont choisis : parmi les recettes « Plat principal » (6 pour Papa, 6 pour Maman) et « Facile enfants » (3 pour le samedi). D'abord des plats en pleine saison à San Diego (jusqu'à la moitié), puis des plats de toute l'année, au hasard. Jamais un plat hors saison, ni un plat mangé ces 14 derniers jours. Jeudi à 19 h, les plus votés vont au menu — en cas d'égalité, tirage au sort.</div></div></div>`;
 }
 
 // ---------------------------------------------------------------- tâches
@@ -953,7 +953,7 @@ function pickList() {
   return own + l.map((r) => {
     const a = r.last ? ago(r.last) : null;
     const when = r.last === undefined ? '' : a == null ? 'jamais fait' : a === 0 ? "fait aujourd'hui" : `fait il y a ${a}${NB}j`;
-    const meta = [r.cui, r.prot, when, r.salade ? '+ salade' : ''].filter(Boolean).join(' · ');
+    const meta = [r.sai ? 'de saison' : '', r.cui, r.prot, when, r.salade ? '+ salade' : ''].filter(Boolean).join(' · ');
     return `<button class="tap${pick.hi === r.t ? ' hi' : ''}${a != null && a <= 10 ? ' recent' : ''}" data-pick="${esc(r.t)}"><span>${esc(r.t)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</button>`;
   }).join('');
 }

@@ -67,7 +67,7 @@ window.FCC_DEMO = function () {
       ['Pad Kra Pao (Pork and Thai Basil Stir-fry)', 'Porc', 'Asiatique', 'Rapide', 40], ['Lentil Soup', 'Sans viande', 'Libanais', 'Soupe', 15], ['Hamburgers', 'Bœuf', 'Américain', 'Grill', 5, 1],
       ['Swedish Meatballs (Shortcut)', 'Bœuf', 'Américain', 'Mijoté', 50], ['Cantonese Fried Noodles (Crispy Chow Mein)', 'Poisson', 'Asiatique', 'Nouilles', 35],
       ['Cheesy Smoked Rib Quesadillas', 'Porc', 'Mexicain', 'Rapide', 33, 1], ['Tom Yum Noodle Soup with Shrimp, Coconut Cream & Lime', 'Poisson', 'Asiatique', 'Soupe, Nouilles', 28],
-    ].map(([t, prot, cui, style, a, kid]) => ({ t, prot, cui, style: style.split(', '), kid: !!kid, salade: false, last: a ? ymd(day(-a)) : '', n: a ? 1 + (a % 4) : 0 })),
+    ].map(([t, prot, cui, style, a, kid]) => ({ t, prot, cui, style: style.split(', '), kid: !!kid, salade: false, last: a ? ymd(day(-a)) : '', n: a ? 1 + (a % 4) : 0, ...(/Lentil|Thai Green|Chili/.test(t) ? { sai: true } : {}) })),
     rules: [
       { t: 'On parle avec respect', d: "Pas de cris, pas d'insultes." },
       { t: 'On aime soi-même et les autres', d: 'Encouragements, entraide, gentillesse.' },
