@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -659,7 +659,7 @@ function votesPage() {
   }).join('');
   return `<div class="page">${topBar('Repas', '', tabs(2))}
     <div class="whos">${PHONE() && ME ? `<span class="hint" style="font-size:15px">Vous votez : ${P[ME].n}</span>` : `<span class="hint" style="font-size:17px">Qui vote ?</span>${who}`}<span class="hint ${flash ? 'flash' : ''}" style="margin-left:auto">${flash || `Semaine du ${mon.getDate()} ${MON[mon.getMonth()]} · ferme ${DOW[closes.getDay()]} ${hm(closes.getTime())}`}</span></div>
-    <div class="scroll">${groups}<div class="hint how">Comment ces plats sont choisis : parmi les recettes « Plat principal » (6 pour Papa, 6 pour Maman) et « Facile enfants » (3 pour le samedi). D'abord des plats en pleine saison à San Diego (jusqu'à la moitié), puis des plats de toute l'année, au hasard. Jamais un plat hors saison, ni un plat mangé ces 14 derniers jours. Jeudi à 19 h, les plus votés vont au menu — en cas d'égalité, tirage au sort.</div></div></div>`;
+    <div class="scroll">${groups}<div class="hint how">Comment ces plats sont choisis : parmi les recettes « Plat principal » (5 pour Papa, 5 pour Maman) et « Facile enfants » (3 pour le samedi). D'abord des plats en pleine saison à San Diego (jusqu'à la moitié), puis des plats de toute l'année, au hasard. Jamais un plat hors saison, ni un plat mangé ces 14 derniers jours. Jeudi à 19 h, les plus votés vont au menu — en cas d'égalité, tirage au sort.</div></div></div>`;
 }
 
 // ---------------------------------------------------------------- tâches
