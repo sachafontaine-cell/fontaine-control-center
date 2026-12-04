@@ -355,6 +355,19 @@ test('repas: ingredients go to Cozi, kids must say who they are, a second send w
   ok((await text(p, '.czwarn')).includes('Déjà envoyé'), 'warns before sending twice');
 });
 
+test('repas: the coming week\'s ingredients in one Cozi list, then marked as sent', async (b) => {
+  const p = await open(b, { url: '?demo&wall#repas' });
+  ok((await text(p, '[data-czweek]')).includes('→ Cozi'), 'week button');
+  await p.click('[data-czweek]');
+  await p.waitForSelector('.czi');
+  ok((await text(p, '.czbox')).includes('(lun., mer.)'), 'days shown after each ingredient');
+  await p.click('[data-czwho="Pa"]');
+  await p.click('[data-czsend]');
+  await run(p, 1000);
+  ok((await text(p, '[data-czweek]')).includes('dans Cozi ✓'), 'week marked as sent');
+  ok((await text(p, '[data-czdish]')).includes('✓'), 'each dinner marked too');
+});
+
 test('repas: votes need a name and allow 3 per parent', async (b) => {
   const p = await open(b, { url: '?demo&wall#votes' });
   await p.locator('[data-vote]').first().click();

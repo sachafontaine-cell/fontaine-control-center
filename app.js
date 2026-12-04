@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.7.2';
+const VERSION = '1.8.0';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -638,7 +638,9 @@ function repasPage() {
       <button class="dish tap" data-dish="${m.date}|${esc(m.cook)}"><span>${m.dish ? esc(m.dish) : '<span style="color:var(--dim)">À choisir</span>'}</span>${m.salade ? '<span class="tag">+ salade</span>' : ''}</button>
       <span class="macts">${isRecipe(m.dish) && m.date >= todayKey ? `<a class="btn tap mcart" href="${chefLuc(m.dish)}">${I.food}Cuisiner</a>` : ''}${S.cozi && isRecipe(m.dish) && m.date >= todayKey ? `<button class="btn tap mcart${sentFor(m.date, m.dish) ? ' sent' : ''}" data-czdish="${m.date}|${esc(m.dish)}">${I.cart}Ingrédients${sentFor(m.date, m.dish) ? ' ✓' : ''}</button>` : `<span class="hint">${m.date === todayKey && !m.dish ? 'Ce soir' : ''}</span>`}</span></div>`;
   }).join('');
-  return `<div class="page">${topBar('Repas', '', tabs(1))}<div class="scroll" style="gap:8px">${rows}<div class="hint">Plats choisis par les votes de la semaine d'avant · le cuisinier touche son plat pour le changer.</div></div></div>`;
+  const wk = S.cozi ? weekMeals() : null;
+  const weekBtn = wk && wk.all.length ? `<button class="btn tap mweek${wk.todo.length ? '' : ' sent'}" data-czweek>${I.cart}${wk.todo.length ? `Ingrédients de la semaine · ${wk.todo.length} repas → Cozi` : 'Ingrédients de la semaine · dans Cozi ✓'}</button>` : '';
+  return `<div class="page">${topBar('Repas', '', tabs(1))}<div class="scroll" style="gap:8px">${weekBtn}${rows}<div class="hint">Plats choisis par les votes de la semaine d'avant · le cuisinier touche son plat pour le changer.</div></div></div>`;
 }
 let voter = null, voterTimer, flash = '';
 function votesPage() {
@@ -661,7 +663,7 @@ function votesPage() {
       const r = rmap.get(x.dish), meta = r ? [r.cui, r.prot].filter(Boolean).join(' · ') : '';
       return `<button class="tile tap" data-vote="${esc(g.group)}|${esc(x.dish)}" style="${on ? `border-color:${P[voter].c};background:var(--panel2)` : ''}"><span class="tn">${esc(x.dish)}</span>${meta ? `<span class="tm">${esc(meta)}</span>` : ''}${r && r.sai ? '<span class="tag sai" style="align-self:flex-start">de saison</span>' : ''}${x.salade ? '<span class="tag" style="align-self:flex-start">+ salade</span>' : ''}<span class="tv">${vs.map((p) => av(p, 22)).join('')}</span></button>`;
     }).join('') + `<button class="tile tap addt" data-voteadd="${esc(g.group)}"><span class="tn">+ Ajouter un plat</span><span class="tm">une recette de Chef Luc ou un plat à taper</span></button>`;
-    return `<div class="grp"><div class="gh"><span class="dot" style="background:${P[gid].c};width:12px;height:12px"></span>${esc(title)}<span class="gs">${NIGHTS[g.group]} — ${g.max === 1 ? '1 vote' : '3 votes max'}</span><span class="gc">${voter ? (PHONE() && ME ? `Vos votes : ${mine}/${g.max}` : `${P[voter].n} : ${mine}/${g.max} vote${g.max > 1 ? 's' : ''}`) : ''}</span></div><div class="tiles">${tiles}</div></div>`;
+    return `<div class="grp"><div class="gh"><span class="dot" style="background:${P[gid].c};width:12px;height:12px"></span>${esc(title)}<span class="gs">${NIGHTS[g.group]} — ${g.max === 1 ? '1 vote' : '3 votes max'}</span><span class="gc">${voter ? (PHONE() && ME ? `Vos votes : ${mine}/${g.max}` : `${P[voter].n} : ${mine}/${g.max} vote${g.max > 1 ? 's' : ''}`) : ''}</span></div>${g.shared && g.shared.length ? `<div class="gshare">Ingrédients partagés : ${g.shared.map(esc).join(', ')}</div>` : ''}<div class="tiles">${tiles}</div></div>`;
   }).join('');
   return `<div class="page">${topBar('Repas', '', tabs(2))}
     <div class="whos">${PHONE() && ME ? `<span class="hint" style="font-size:15px">Vous votez : ${P[ME].n}</span>` : `<span class="hint" style="font-size:17px">Qui vote ?</span>${who}`}<span class="hint ${flash ? 'flash' : ''}" style="margin-left:auto">${flash || `Semaine du ${mon.getDate()} ${MON[mon.getMonth()]} · ferme ${DOW[closes.getDay()]} ${hm(closes.getTime())}`}</span></div>
@@ -875,6 +877,22 @@ function openCozi(dish, date) {
   if (DEMO) setTimeout(() => done(['Chicken breast 600 g', 'Cherry tomatoes 190 g', 'Avocado 2 small', 'Cilantro 75 g', 'Fine salt 7 g', 'Olive oil 20 g']), 300);
   else fetch(`${API}?k=${encodeURIComponent(KEY)}&a=ing&t=${encodeURIComponent(dish)}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => done(j.items || [])).catch(() => done([]));
 }
+// The coming week's dinners in one Cozi list: each ingredient once, with the days that use it.
+function weekMeals() {
+  const t = ymd(new Date()), end = ymd(addDays(new Date(), 7));
+  const list = (S.upcoming && S.upcoming.length ? S.upcoming : S.menu).filter((m) => m.date >= t && m.date < end && isRecipe(m.dish));
+  return { all: list, todo: list.filter((m) => !sentFor(m.date, m.dish)) };
+}
+function openCoziWeek() {
+  const meals = weekMeals().todo;
+  if (!meals.length) { toast('Les ingrédients des 7 prochains jours sont déjà dans Cozi ✓'); return; }
+  const a = parse(meals[0].date), b = parse(meals[meals.length - 1].date);
+  cz = { who: PHONE() && ME ? ME : '', store: 'Auto', items: [], dish: `Repas du ${a.getDate()} au ${b.getDate()} ${MON[b.getMonth()]}`, date: '', meals: meals.map((m) => ({ date: m.date, dish: m.dish })), loading: true, sending: false };
+  openModal({ kind: 'cozi' });
+  const done = (list) => { if (!cz || !cz.meals) return; cz.loading = false; cz.items = list.map((t) => ({ t, on: !PANTRY.test(t) })); renderModal(); };
+  if (DEMO) setTimeout(() => done(['Cilantro 105 g (lun., mer.)', 'Avocado 3 small (lun., mer.)', 'Chicken breast 600 g (mer.)', 'Salmon 700 g (lun.)', 'Olive oil 40 g (lun., mer.)']), 300);
+  else fetch(`${API}?k=${encodeURIComponent(KEY)}&a=ingweek&m=${encodeURIComponent(JSON.stringify(cz.meals))}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => done(j.items || [])).catch(() => done([]));
+}
 function czAddTyped() {
   const i = $('#czq'); const v = i && i.value.trim(); if (!v) return;
   v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean).forEach((t) => cz.items.push({ t, on: true }));
@@ -895,9 +913,10 @@ async function czSend() {
   try {
     let j = { ok: true, added: [{ list: sent.store === 'Auto' ? 'Aldi' : sent.store, n: items.length }] };
     if (DEMO) await new Promise((r) => setTimeout(r, 800));
-    else j = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'cozi', k: KEY, who: sent.who, store: sent.store, items, dish: sent.dish, date: sent.date, by: 'Control Center' }) })).json();
+    else j = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'cozi', k: KEY, who: sent.who, store: sent.store, items, dish: sent.dish, date: sent.date, meals: sent.meals, by: 'Control Center' }) })).json();
     if (j.error) throw new Error(j.error);
-    if (sent.dish && sent.date) { S.sent = [...(S.sent || []), { date: sent.date, dish: sent.dish, at: Date.now(), by: 'Control Center' }]; render(); }
+    const marked = sent.meals || (sent.dish && sent.date ? [{ date: sent.date, dish: sent.dish }] : []);
+    if (marked.length) { S.sent = [...(S.sent || []), ...marked.map((m) => ({ ...m, at: Date.now(), by: 'Control Center' }))]; render(); }
     toast(`Ajouté à Cozi ✓ ${j.added.map((a) => `${a.n} → ${a.list}`).join(' · ')}`);
   } catch (e) {
     toast(`Pas envoyé à Cozi · ${String(e.message || 'pas de connexion').slice(0, 40)}`, { label: 'Réessayer', run: () => { $('#toast').hidden = true; cz = sent; openModal({ kind: 'cozi' }); } });
@@ -911,8 +930,8 @@ MODALS.cozi = () => {
   const stores = `<div class="pgrp"><span class="pgl">Magasin</span><div class="pchips">${STORES.map((st) => `<button class="tap${cz.store === st ? ' on' : ''}" data-czstore="${esc(st)}">${st === 'Auto' ? 'Auto (Aldi · spécialités → Balboa/99Ranch/TJ)' : esc(st)}</button>`).join('')}</div></div>`;
   const list = cz.loading ? '<div class="none">Ingrédients de Chef Luc…</div>'
     : cz.items.length ? cz.items.map((x, i) => `<div class="czi${x.on ? '' : ' off'}"><button class="tap czt" data-czon="${i}"><span class="ck">${x.on ? I.check('#14110A') : ''}</span>${esc(x.t)}</button><button class="tap czx" data-czdel="${i}" aria-label="Retirer">${I.x}</button></div>`).join('')
-    : `<div class="none">${cz.dish ? "Pas d'ingrédients trouvés pour ce plat — ajoutez-les ici." : 'Écrivez un article, puis Ajouter.'}</div>`;
-  return `<div class="picker"><section class="box panel czbox"><div class="pk-h"><div><div class="pk-t">${cz.dish ? 'Ingrédients' : 'Épicerie'}</div><div class="hint">${cz.dish ? esc(cz.dish) + ' · décochez ce que vous avez déjà' : 'Va directement dans Cozi'}</div></div><button class="btn tap" data-close>${I.x}Fermer</button></div>
+    : `<div class="none">${cz.dish ? "Pas d'ingrédients trouvés — ajoutez-les ici." : 'Écrivez un article, puis Ajouter.'}</div>`;
+  return `<div class="picker"><section class="box panel czbox"><div class="pk-h"><div><div class="pk-t">${cz.dish ? 'Ingrédients' : 'Épicerie'}</div><div class="hint">${cz.dish ? esc(cz.dish) + (cz.meals ? ` · ${cz.meals.length} repas, les jours entre parenthèses` : '') + ' · décochez ce que vous avez déjà' : 'Va directement dans Cozi'}</div></div><button class="btn tap" data-close>${I.x}Fermer</button></div>
     ${warn}<div class="pfilters">${who}${stores}</div>
     <div class="ptools"><input id="czq" type="text" placeholder="Ex. : lait, pain" autocomplete="off" enterkeyhint="done" value="${esc(cz.q || '')}"><button class="btn tap" data-czadd>Ajouter</button></div>
     <div class="czl">${list}</div>
@@ -1124,12 +1143,13 @@ function phoneHome() {
 
 // ---------------------------------------------------------------- taps (one listener for everything)
 document.addEventListener('click', (ev) => {
-  const t = ev.target.closest('[data-pickq],[data-cook],[data-setcook],[data-cz],[data-czdish],[data-czwho],[data-czstore],[data-czon],[data-czdel],[data-czadd],[data-czsend],[data-pnone],[data-install],[data-noinstall],[data-cwho],[data-cclear],[data-cozi],[data-pf],[data-pclear],[data-psort],[data-prand],[data-day],[data-task],[data-seen],[data-ev],[data-close],[data-dish],[data-pick],[data-voter],[data-vote],[data-voteadd],[data-libprot],[data-libadd],[data-libtype],[data-update],[data-me],[data-switch],[data-to],[data-send],[data-retry]');
+  const t = ev.target.closest('[data-pickq],[data-cook],[data-setcook],[data-cz],[data-czweek],[data-czdish],[data-czwho],[data-czstore],[data-czon],[data-czdel],[data-czadd],[data-czsend],[data-pnone],[data-install],[data-noinstall],[data-cwho],[data-cclear],[data-cozi],[data-pf],[data-pclear],[data-psort],[data-prand],[data-day],[data-task],[data-seen],[data-ev],[data-close],[data-dish],[data-pick],[data-voter],[data-vote],[data-voteadd],[data-libprot],[data-libadd],[data-libtype],[data-update],[data-me],[data-switch],[data-to],[data-send],[data-retry]');
   if (!t) return;
   const ds = t.dataset;
   if (ds.cook) { openModal({ kind: 'cook', date: ds.cook }); return; }
   if (ds.setcook) { act({ a: 'cook', date: modal.date, cook: ds.setcook }); modal = null; render(); toast('Cuisinier changé'); return; }
   if ('cz' in ds) { ev.preventDefault(); openCozi(''); return; }
+  if ('czweek' in ds) { openCoziWeek(); return; }
   if (ds.czdish) { const i = ds.czdish.indexOf('|'); openCozi(ds.czdish.slice(i + 1), ds.czdish.slice(0, i)); return; }
   if (ds.czwho) { cz.who = ds.czwho; renderModal(); return; }
   if (ds.czstore) { cz.store = ds.czstore; renderModal(); return; }

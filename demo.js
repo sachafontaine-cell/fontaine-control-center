@@ -53,7 +53,7 @@ window.FCC_DEMO = function () {
     vote: {
       week: ymd(sday(7)), closes: at(3, 19), kid: 'Léa',
       groups: [
-        { group: 'Papa', max: 3, dishes: ['Shrimp Tacos', 'Thai Green Curry', 'Brown Butter Shrimp with Spicy Greens', 'Beef Shawarma Wrap', 'Chicken Satay Bake'].map((d) => ({ dish: d, salade: d === 'Chicken Satay Bake' })) },
+        { group: 'Papa', max: 3, shared: ['coriandre', 'avocats'], dishes: ['Shrimp Tacos', 'Thai Green Curry', 'Brown Butter Shrimp with Spicy Greens', 'Beef Shawarma Wrap', 'Chicken Satay Bake'].map((d) => ({ dish: d, salade: d === 'Chicken Satay Bake' })) },
         { group: 'Maman', max: 3, dishes: ['Boeuf Bourguignon', 'Chicken and Rice with Roasted Nuts', 'Chili (Instant Pot)', 'Couscous Royale', 'Cassoulet (Instant Pot Style)'].map((d) => ({ dish: d, salade: /Bourguignon|Chicken and Rice|Cassoulet/.test(d) })) },
         { group: 'Enfant', max: 1, dishes: ['Breakfast Burritos', 'Homemade Pizza (Toppings Guide)', 'Hamburgers'].map((d) => ({ dish: d, salade: d !== 'Breakfast Burritos' })) },
       ],
