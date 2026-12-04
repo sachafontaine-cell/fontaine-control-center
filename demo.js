@@ -53,8 +53,8 @@ window.FCC_DEMO = function () {
     vote: {
       week: ymd(sday(7)), closes: at(3, 19), kid: 'Léa',
       groups: [
-        { group: 'Papa', max: 3, dishes: ['Shrimp Tacos', 'Thai Green Curry', 'Brown Butter Shrimp with Spicy Greens', 'Beef Shawarma Wrap', 'Chicken Satay Bake', 'Roasted Lemon Chicken'].map((d) => ({ dish: d, salade: d === 'Chicken Satay Bake' })) },
-        { group: 'Maman', max: 3, dishes: ['Boeuf Bourguignon', 'Chicken and Rice with Roasted Nuts', 'Chili (Instant Pot)', 'Couscous Royale', 'Cassoulet (Instant Pot Style)', 'Baked Enchiladas with Yogurt & Beans'].map((d) => ({ dish: d, salade: /Bourguignon|Chicken and Rice|Cassoulet/.test(d) })) },
+        { group: 'Papa', max: 3, dishes: ['Shrimp Tacos', 'Thai Green Curry', 'Brown Butter Shrimp with Spicy Greens', 'Beef Shawarma Wrap', 'Chicken Satay Bake'].map((d) => ({ dish: d, salade: d === 'Chicken Satay Bake' })) },
+        { group: 'Maman', max: 3, dishes: ['Boeuf Bourguignon', 'Chicken and Rice with Roasted Nuts', 'Chili (Instant Pot)', 'Couscous Royale', 'Cassoulet (Instant Pot Style)'].map((d) => ({ dish: d, salade: /Bourguignon|Chicken and Rice|Cassoulet/.test(d) })) },
         { group: 'Enfant', max: 1, dishes: ['Breakfast Burritos', 'Homemade Pizza (Toppings Guide)', 'Hamburgers'].map((d) => ({ dish: d, salade: d !== 'Breakfast Burritos' })) },
       ],
       votes: { 'Thai Green Curry': ['M', 'Ma'], 'Shrimp Tacos': ['F'], 'Chicken Satay Bake': ['F', 'M'], 'Chili (Instant Pot)': ['Pa'], 'Couscous Royale': ['Ma'], 'Homemade Pizza (Toppings Guide)': ['M', 'Pa'], 'Breakfast Burritos': ['F'] },

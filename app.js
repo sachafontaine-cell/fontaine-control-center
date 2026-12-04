@@ -2,7 +2,7 @@
  * Snappy by design: the last data is saved on the tablet and drawn instantly; Google is only
  * asked in the background, and every tap changes the screen first and saves afterwards. */
 'use strict';
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 
 // ---------------------------------------------------------------- config & storage
 const qs = new URLSearchParams(location.search);
@@ -118,17 +118,23 @@ function send(action) {
   outbox.push(action); store.set('outbox', outbox);
   flush();
 }
-let flushing = false;
+let flushing = false, flushAgain = false;
 async function flush() {
-  if (DEMO || flushing) return;
-  flushing = true;
+  if (DEMO) return;
+  if (flushing) { flushAgain = true; return; } // back online while a send was failing: try again right after
+  flushing = true; flushAgain = false;
   while (outbox.length) {
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...outbox[0], k: KEY }) });
       const j = await r.json();
       if (j.error && outbox[0].a === 'voice') { flushing = false; throw new Error(j.error); }
       outbox.shift(); store.set('outbox', outbox);
-    } catch (e) { flushing = false; if (outbox[0] && outbox[0].a === 'voice') throw e; return; }
+    } catch (e) {
+      flushing = false;
+      if (outbox[0] && outbox[0].a === 'voice') throw e;
+      if (flushAgain) flush();
+      return;
+    }
   }
   flushing = false;
 }
@@ -325,7 +331,7 @@ function weekRow(start, now, opts) {
     for (let i = 0; i < 7; i++) h += dayCell(addDays(start, i), now, { ...opts, weekStart: ymd(start) });
     return `<div class="week">${h}</div>`;
   }
-  const s0 = parse(ymd(start)), todayKey = ymd(new Date(now)), tomorrowKey = ymd(addDays(new Date(now), 1));
+  const s0 = parse(ymd(start)), todayKey = ymd(new Date(now));
   const keys = [0, 1, 2, 3, 4, 5, 6].map((i) => ymd(addDays(s0, i)));
   const lists = keys.map((k) => viewItems(k, opts));
   const col = (k) => Math.round((parse(k) - s0) / 864e5);
@@ -342,7 +348,7 @@ function weekRow(start, now, opts) {
     if (key < todayKey) cls.push('past'); else if (d.getDay() === 0 || d.getDay() === 6) cls.push('wknd');
     if (key === opts.focus) cls.push('focus');
     let label = `${DOW[d.getDay()]} ${d.getDate()}${d.getDate() === 1 ? ' ' + MON[d.getMonth()] : ''}`;
-    if (key === todayKey) label += ' · auj.'; else if (key === tomorrowKey && opts.focus === key) label += ' · demain';
+    if (key === todayKey) label += ' · auj.';
     h += `<div class="${cls.join(' ')}" style="grid-column:${i + 1};grid-row:1/-1"><span class="dl">${label}</span></div>`;
   });
   bars.filter((x) => x.lane >= 0).forEach(({ e, a, b, lane }) => {
@@ -495,7 +501,7 @@ function tasksTile() {
     return `<div class="kid"><div class="kh"><span class="kn">${av(who)}${P[who].n}</span><span class="kp num" style="color:${P[who].c}">${c.points[who] || 0} pts</span></div>
       ${list.map((t) => {
         const on = c.done.some((x) => x.d === ymd(new Date()) && x.who === who && x.task === t.task);
-        return `<button class="task tap${on ? ' on' : ''}" data-task="${esc(who)}|${esc(t.task)}|${t.pts}|${on ? 0 : 1}"><span class="box" style="${on ? 'background:' + P[who].c : ''}">${on ? I.check() : ''}</span><span style="flex:1">${esc(t.task)}</span><span class="tp">+${t.pts}</span></button>`;
+        return `<button class="task tap${on ? ' on' : ''}" data-task="${esc(who)}|${esc(t.task)}|${t.pts}|${on ? 0 : 1}"><span class="box" style="${on ? 'background:' + P[who].c : ''}">${on ? I.check() : ''}</span><span class="tn" style="flex:1">${esc(t.task)}</span><span class="tp">+${t.pts}</span></button>`;
       }).join('')}</div>`;
   };
   return `<section class="tasks panel"><a class="hd label tap" href="#taches">Tâches · points ${I.chev}</a>${kid('M')}${kid('F')}</section>`;
@@ -625,7 +631,7 @@ document.addEventListener('input', (e) => {
 const tabs = (on) => `<nav class="tabs"><a class="tap${on === 1 ? ' on' : ''}" href="#repas">Cette semaine</a><a class="tap${on === 2 ? ' on' : ''}" href="#votes">Semaine prochaine · votes</a></nav>`;
 function repasPage() {
   const todayKey = ymd(new Date());
-  const rows = S.menu.map((m) => {
+  const rows = S.menu.filter((m) => !PHONE() || m.date >= todayKey).map((m) => {
     const d = parse(m.date), id = COOK[m.cook] || 'Pa';
     const cls = m.date < todayKey ? ' past' : m.date === todayKey ? ' today' : '';
     return `<div class="mrow${cls}"><span class="md">${DOW[d.getDay()]} ${d.getDate()}</span>${PHONE() && ME && m.date >= todayKey ? `<button class="mc tap" data-cook="${m.date}">${av(id)}${esc(m.cook)} <span class="hint">✎</span></button>` : `<span class="mc">${av(id)}${esc(m.cook)}</span>`}
@@ -957,7 +963,7 @@ function pickFiltered() {
 }
 // A dinner typed by hand: just a name, no recipe behind it (one-off, not added to the recipe list).
 const typed = () => { const q = pick.q.trim().replace(/\s+/g, ' ').slice(0, 80); return q && !RCP().some((r) => fold(r.t) === fold(q)) ? q : ''; };
-const isRecipe = (dish) => !!dish && RCP().some((r) => fold(r.t) === fold(dish));
+const isRecipe = (dish) => !!dish && (RCP().some((r) => fold(r.t) === fold(dish)) || !!(LIB && LIB.list.some((r) => foldName(r[1]) === foldName(dish))));
 function pickList() {
   const l = pickFiltered(), A = (r) => (r.last ? ago(r.last) : 99999), q = typed();
   const own = q ? `<button class="tap own" data-pickq><span>✎ « ${esc(q)} »</span><small>Écrire ce plat à la main, sans recette</small></button>` : '';
@@ -1086,7 +1092,8 @@ function phoneHome() {
   if (!ME) return phoneWho();
   const d = new Date(), todayKey = ymd(d), c = S.chores;
   const m = S.menu.find((x) => x.date === todayKey);
-  const voted = S.vote && Object.values(S.vote.votes).some((l) => l.includes(ME));
+  const myVotes = S.vote ? Object.values(S.vote.votes).filter((l) => l.includes(ME)).length : 0;
+  const maxVotes = S.vote ? S.vote.groups.reduce((n, g) => n + g.max, 0) : 0;
   let days = '', shown = 0;
   for (let i = 0; i < 7 && shown < 14; i++) {
     const x = addDays(d, i), k = ymd(x), items = itemsFor(k).filter((e) => !(e.e && e.e < Date.now()) && !(e.sd && e.sd < k && i > 0));
@@ -1103,9 +1110,8 @@ function phoneHome() {
     <header class="phead"><div><h1 class="pgreet">${d.getHours() >= 17 ? 'Bonsoir' : 'Bonjour'} ${esc(P[ME].n)}</h1><div class="hint">${DOWL[d.getDay()]} ${d.getDate()} ${MONL[d.getMonth()]}</div></div><button class="tap pme" data-switch aria-label="Changer de personne">${av(ME, 40)}</button></header>
     ${DEMO && !qs.has('demo') ? '<section class="card panel"><b>Famille d\'exemple</b><div class="hint">Ouvrez une fois votre lien famille (…/?k=…) dans ce navigateur pour voir vos vraies données.</div></section>' : ''}
     ${installCard()}
-    ${m && isRecipe(m.dish) ? `<a class="card panel prow tap" href="${chefLuc(m.dish)}"><span>${I.food}<b>Cuisiner ce soir</b> avec Chef Luc</span><span class="hint">›</span></a>` : ''}
-    <a class="card panel pdin tap" href="#repas"><span class="label">Ce soir</span><span class="pdish">${m && m.dish ? esc(m.dish) : 'À choisir'}${m && m.salade ? ' <span class="tag">+ salade</span>' : ''}</span>${m ? `<span class="hint"><span class="dot" style="background:${P[cook].c}"></span>${esc(m.cook)} cuisine</span>` : ''}</a>
-    ${S.vote ? `<a class="card panel prow pvote tap" href="#votes"><span>${voted ? 'Votes de la semaine prochaine · fait ✓' : '<b>Votez</b> pour les repas de la semaine prochaine'}</span><span class="hint">ferme ${DOW[new Date(S.vote.closes).getDay()]} ${hm(S.vote.closes)} ›</span></a>` : ''}
+    <section class="card panel pdin"><a class="pdl tap" href="#repas"><span class="label">Ce soir</span><span class="pdish">${m && m.dish ? esc(m.dish) : 'À choisir'}${m && m.salade ? ' <span class="tag">+ salade</span>' : ''}</span>${m ? `<span class="hint"><span class="dot" style="background:${P[cook].c}"></span>${esc(m.cook)} cuisine</span>` : ''}</a>${m && isRecipe(m.dish) ? `<a class="btn gold tap pcook" href="${chefLuc(m.dish)}">${I.food}Cuisiner avec Chef Luc</a>` : ''}</section>
+    ${S.vote ? `<a class="card panel prow pvote tap" href="#votes"><span>${myVotes ? `Repas de la semaine prochaine · vos votes ${myVotes}/${maxVotes}${myVotes >= maxVotes ? ' ✓' : ''}` : '<b>Votez</b> pour les repas de la semaine prochaine'}</span><span class="hint">ferme ${DOW[new Date(S.vote.closes).getDay()]} ${hm(S.vote.closes)} ›</span></a>` : ''}
     <section class="card panel"><div class="label">Au programme</div>${days || '<div class="none">Rien cette semaine</div>'}<a class="hint more2" href="#cal">Tout l'agenda ›</a></section>
     ${kids ? `<section class="card panel"><div class="label">Les enfants</div>${kids}</section>` : ''}
     <section class="card panel"><label class="label" for="msg">Message pour le mur</label>

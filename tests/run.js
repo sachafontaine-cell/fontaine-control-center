@@ -117,7 +117,7 @@ test('wall: home screen shows two weeks from Sunday, today, chores, messages, we
 test('wall: evening view shows tomorrow', async (b) => {
   const p = await open(b, { url: '?demo&wall', time: EVENING });
   ok(await visible(p, '.clock .tag'), '"Vue de demain" tag');
-  ok((await text(p, '.day.focus .dl')).includes('demain'), 'tomorrow is outlined');
+  ok((await text(p, '.day.focus .dl')).startsWith('sam. 14'), 'tomorrow is outlined');
 });
 
 for (const [w, h] of [[1280, 800], [1024, 600], [960, 552], [1366, 768]]) {
